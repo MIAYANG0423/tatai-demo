@@ -133,6 +133,7 @@ canvas#bg-canvas{position:fixed;inset:0;z-index:0;pointer-events:none;}
 .loc-card-header{display:flex;align-items:center;gap:6px;margin-bottom:3px;}
 .loc-icon{width:22px;height:22px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:12px;background:var(--primary-bg);flex-shrink:0;}
 .loc-card.selected .loc-icon{background:var(--primary);color:#fff;}
+.loc-card.selected .loc-icon svg{fill:#fff;}
 .loc-name{font-size:12px;font-weight:500;color:var(--text);}
 .loc-card.selected .loc-name{color:var(--primary);}
 .loc-desc{font-size:10px;color:var(--text3);line-height:1.4;}
@@ -169,12 +170,11 @@ canvas#map-canvas{position:absolute;inset:0;width:100%;height:100%;}
 .cond-add{font-size:11px;color:var(--primary);cursor:default;padding:0 6px;}
 
 /* 底部操作栏 */
-.action-bar{flex-shrink:0;border-top:1px solid var(--page-border);padding:10px 18px;display:flex;align-items:center;justify-content:flex-end;gap:10px;background:#fafafa;}
-.btn-cancel{padding:0 16px;height:30px;border:1px solid #d9d9d9;border-radius:4px;font-size:12px;color:var(--text2);background:#fff;cursor:default;}
-.btn-estimate{padding:0 16px;height:30px;border-radius:4px;background:#fff;border:1px solid var(--primary);font-size:12px;color:var(--primary);cursor:default;transition:all 0.3s;display:flex;align-items:center;gap:4px;}
+.action-bar{flex-shrink:0;border-top:1px solid var(--page-border);padding:0 18px;height:50px;display:flex;align-items:center;justify-content:flex-end;gap:10px;background:#fafafa;}
+.btn-cancel{padding:0 16px;height:30px;line-height:30px;border:1px solid #d9d9d9;border-radius:4px;font-size:12px;color:var(--text2);background:#fff;cursor:default;display:flex;align-items:center;}
+.btn-estimate{padding:0 16px;height:30px;line-height:30px;border-radius:4px;background:#fff;border:1px solid var(--primary);font-size:12px;color:var(--primary);cursor:default;transition:all 0.3s;display:flex;align-items:center;gap:4px;}
 .btn-estimate.highlight{background:var(--primary-bg);box-shadow:0 0 0 2px rgba(22,119,255,0.2);}
-.btn-confirm{padding:0 20px;height:30px;border-radius:4px;background:var(--primary);font-size:12px;color:#fff;cursor:default;transition:all 0.3s;}
-.btn-confirm.highlight{box-shadow:0 0 0 3px rgba(22,119,255,0.25);transform:scale(1.04);}
+.btn-confirm{padding:0 20px;height:30px;line-height:30px;border-radius:4px;background:var(--primary);font-size:12px;color:#fff;cursor:default;transition:all 0.3s;display:flex;align-items:center;}
 
 /* 预估结果弹窗 */
 .estimate-popup{position:absolute;bottom:60px;right:18px;background:#fff;border:1px solid var(--primary-border);border-radius:8px;padding:12px 16px;box-shadow:0 4px 20px rgba(22,119,255,0.15);display:none;z-index:50;}
@@ -327,10 +327,10 @@ canvas#map-canvas{position:absolute;inset:0;width:100%;height:100%;}
               </div>
               <div class="form-section">
                 <div class="form-label">有效期</div>
-                <div class="form-row">
-                  <div class="form-input filled">2026-04-16</div>
-                  <div style="font-size:11px;color:var(--text3);display:flex;align-items:center;padding:0 2px;">至</div>
-                  <div class="form-input filled">2026-06-15</div>
+                <div style="display:flex;align-items:center;gap:4px;">
+                  <div class="form-input filled" style="flex:1;min-width:0;font-size:11px;">2026-04-16</div>
+                  <div style="font-size:11px;color:var(--text3);flex-shrink:0;">至</div>
+                  <div class="form-input filled" style="flex:1;min-width:0;font-size:11px;">2026-06-15</div>
                 </div>
               </div>
               <div class="form-section">
@@ -364,35 +364,45 @@ canvas#map-canvas{position:absolute;inset:0;width:100%;height:100%;}
                   <div class="loc-type-title">选择位置类型</div>
                   <div class="loc-card selected" id="loc-home">
                     <div class="loc-card-header">
-                      <div class="loc-icon" id="loc-home-icon">🏠</div>
+                      <div class="loc-icon" id="loc-home-icon">
+                        <svg viewBox="0 0 18 18" width="14" height="14" fill="currentColor"><path d="M9 2L2 8h2v7h4v-4h2v4h4V8h2L9 2z"/></svg>
+                      </div>
                       <div class="loc-name">家位置</div>
                     </div>
                     <div class="loc-desc">用户居住地在所选POI附近</div>
                   </div>
                   <div class="loc-card" id="loc-work">
                     <div class="loc-card-header">
-                      <div class="loc-icon">🏢</div>
+                      <div class="loc-icon">
+                        <svg viewBox="0 0 18 18" width="14" height="14" fill="currentColor"><rect x="2" y="7" width="14" height="9" rx="1"/><path d="M6 7V5a3 3 0 016 0v2"/><rect x="7" y="10" width="4" height="3" rx="0.5" fill="white"/></svg>
+                      </div>
                       <div class="loc-name">工作地位置</div>
                     </div>
                     <div class="loc-desc">公司地址在所选POI附近</div>
                   </div>
                   <div class="loc-card" id="loc-stay">
                     <div class="loc-card-header">
-                      <div class="loc-icon">📍</div>
+                      <div class="loc-icon">
+                        <svg viewBox="0 0 18 18" width="14" height="14" fill="currentColor"><circle cx="9" cy="7" r="3"/><path d="M9 10c-3.5 0-6 1.8-6 3v1h12v-1c0-1.2-2.5-3-6-3z"/></svg>
+                      </div>
                       <div class="loc-name">驻留位置</div>
                     </div>
                     <div class="loc-desc">曾驻留在所选POI附近</div>
                   </div>
                   <div class="loc-card" id="loc-nav">
                     <div class="loc-card-header">
-                      <div class="loc-icon">🔵</div>
+                      <div class="loc-icon">
+                        <svg viewBox="0 0 18 18" width="14" height="14" fill="currentColor"><path d="M9 2l7 14-7-3-7 3 7-14z"/></svg>
+                      </div>
                       <div class="loc-name">导航位置</div>
                     </div>
                     <div class="loc-desc">曾导航到所选POI附近</div>
                   </div>
                   <div class="loc-card" id="loc-pay">
                     <div class="loc-card-header">
-                      <div class="loc-icon">💳</div>
+                      <div class="loc-icon">
+                        <svg viewBox="0 0 18 18" width="14" height="14" fill="currentColor"><rect x="2" y="4" width="14" height="10" rx="1.5"/><rect x="2" y="7" width="14" height="2.5" fill="white" opacity="0.5"/><rect x="4" y="10" width="3" height="1.5" rx="0.5" fill="white"/></svg>
+                      </div>
                       <div class="loc-name">交易位置</div>
                     </div>
                     <div class="loc-desc">在所选POI附近发生过交易</div>
