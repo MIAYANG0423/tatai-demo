@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>塔台 · 功能演示</title>
+<style>
+:root {
+  --primary: #1677FF;
+  --primary-light: #69B1FF;
+  --primary-mid: #0958D9;
+  --blue: #1677FF;
+  --blue-light: #4096FF;
+  --cyan: #06B6D4;
+  --green: #10B981;
+  --orange: #F59E0B;
+  --red: #EF4444;
+  --bg-outer: #0a1628;
+  /* 页面内白色主题 */
+  --page-bg: #ffffff;
+  --page-nav: #fafafa;
+  --page-border: #e8e8e8;
+  --page-border2: #f0f0f0;
+  --page-text: #1a1a2e;
+  --page-text2: #555577;
+  --page-text3: #999aaa;
+  --page-hover: #e6f4ff;
+  --page-tag-bg: #e6f4ff;
+  --page-tag-color: #1677FF;
+  --page-green-bg: #f0fdf4;
+  --page-green: #10B981;
+  --page-blue-bg: #eff6ff;
+  --page-blue: #1677FF;
+  --page-surface: #f0f7ff;
+  --page-active-bg: #dbeafe;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+html,body { width:100%; height:100%; overflow:hidden; }
+body {
+  font-family: -apple-system,'PingFang SC','Microsoft YaHei',sans-serif;
+  background: var(--bg-outer);
+}
+
+/* ===== 外层背景 ===== */
+.bg-glow {
+  position:fixed; inset:0; z-index:0; pointer-events:none;
+  background:
+    radial-gradient(ellipse 65% 55% at 15% 15%, rgba(22,119,255,0.35) 0%, transparent 60%),
+    radial-gradient(ellipse 45% 40% at 85% 75%, rgba(0,210,255,0.12) 0%, transparent 55%),
+    radial-gradient(ellipse 55% 35% at 75% 15%, rgba(6,182,212,0.12) 0%, transparent 50%);
+}
+canvas#bg-canvas { position:fixed; inset:0; z-index:0; pointer-events:none; }
+
+/* ===== 舞台 ===== */
+#stage {
+  position:relative; z-index:1;
+  width:100vw; height:100vh;
+  display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  gap:0;
+}
+
+/* ===== 浏览器外壳 ===== */
+.browser {
+  width: min(1140px, 95vw);
+  height: min(660px, 84vh);
+  background: var(--page-bg);
+  border: 1px solid rgba(105,177,255,0.3);
+  border-radius: 14px;
+  box-shadow: 0 0 100px rgba(22,119,255,0.2), 0 40px 100px rgba(0,0,0,0.5);
+  display:flex; flex-direction:column;
+  overflow:hidden; position:relative;
+  transition: transform 0.7s cubic-bezier(.22,1,.36,1), box-shadow 0.7s;
+}
+.browser.zoomed {
+  transform: scale(1.04);
+  box-shadow: 0 0 140px rgba(22,119,255,0.35), 0 50px 120px rgba(0,0,0,0.6);
+}
+
+/* 浏览器顶栏 */
+.browser-bar {
+  height:36px; flex-shrink:0;
+  background: #f0f0f5;
+  border-bottom: 1px solid #ddd;
+  display:flex; align-items:center; gap:7px; padding:0 14px;
+}
+.bdot { width:11px; height:11px; border-radius:50%; }
+.burl {
+  flex:1; margin:0 14px;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius:5px; height:22px;
+  display:flex; align-items:center; padding:0 10px;
+  font-size:11px; color:#999;
+}
+
+/* ===== 塔台顶部导航（白色） ===== */
+.tatai-nav {
+  height:46px; flex-shrink:0;
+  background: var(--page-nav);
+  border-bottom: 1px solid var(--page-border);
+  display:flex; align-items:center; padding:0 16px;
+  gap:0; position:relative; z-index:20;
+}
+.tatai-logo {
+  display:flex; align-items:center; gap:7px;
+  font-size:15px; font-weight:700; color:var(--primary);
+  margin-right:24px; flex-shrink:0;
+}
+.tatai-logo svg { width:22px; height:22px; }
+
+.top-tab {
+  padding:0 14px; height:46px; display:flex; align-items:center;
+  font-size:13px; color:var(--page-text2); cursor:default;
+  position:relative; transition:color 0.3s; white-space:nowrap;
+  border-bottom:2px solid transparent;
+}
+.top-tab.active { color:var(--primary); border-bottom-color:var(--primary); font-weight:500; }
+.top-tab.highlight {
+  color:var(--primary); background:var(--page-tag-bg);
+  border-radius:6px 6px 0 0;
+  box-shadow:0 0 16px rgba(22,119,255,0.15);
+}
+.new-badge {
+  font-size:9px; padding:1px 5px; border-radius:4px;
+  background:linear-gradient(135deg,#EC4899,#1677FF);
+  color:#fff; margin-left:4px; font-weight:600;
+}
+
+/* ===== 主内容区 ===== */
+.main-area { flex:1; display:flex; overflow:hidden; }
+
+/* ===== 左侧边栏（白色） ===== */
+.sidebar {
+  width:130px; flex-shrink:0;
+  background: var(--page-nav);
+  border-right: 1px solid var(--page-border);
+  padding:10px 0;
+}
+.sidebar-group-label {
+  font-size:10px; color:var(--page-text3); padding:6px 14px 4px;
+  letter-spacing:1px; font-weight:500;
+}
+.sidebar-item {
+  display:flex; align-items:center; gap:7px;
+  padding:8px 14px; font-size:12px; color:var(--page-text2);
+  cursor:default; transition:all 0.2s; position:relative;
+}
+.sidebar-item.active {
+  color:var(--primary); background:var(--page-active-bg);
+  border-right:2px solid var(--primary); font-weight:500;
+}
+.si-dot { width:5px; height:5px; border-radius:50%; background:#ddd; flex-shrink:0; }
+.sidebar-item.active .si-dot { background:var(--primary); }
+
+/* ===== 内容主区 ===== */
+.content { flex:1; overflow:hidden; position:relative; background:var(--page-bg); }
+
+/* 通知条 */
+.notice-bar {
+  height:34px; display:flex; align-items:center;
+  background: linear-gradient(90deg,#e6f4ff,#f0f7ff);
+  border-bottom:1px solid #bfdbfe;
+  padding:0 16px; gap:8px; font-size:11px; color:#1677FF;
+  flex-shrink:0; position:relative; z-index:10;
+}
+.notice-bar .notice-tag {
+  background:var(--primary); color:#fff; font-size:9px;
+  padding:1px 6px; border-radius:3px; font-weight:700; flex-shrink:0;
+}
+.notice-bar .notice-link { color:var(--primary); margin-left:auto; flex-shrink:0; font-weight:500; }
+
+/* ===== 场景容器 ===== */
+.scene { position:absolute; inset:0; opacity:0; pointer-events:none; transition:opacity 0.4s; display:flex; flex-direction:column; }
+.scene.active { opacity:1; pointer-events:auto; }
+
+/* ===== 场景A：标签列表 ===== */
+.tag-list-page { width:100%; height:100%; overflow:hidden; display:flex; flex-direction:column; }
+.page-header { padding:10px 18px 8px; flex-shrink:0; border-bottom:1px solid var(--page-border2); background:var(--page-bg); }
+.page-title { font-size:14px; font-weight:600; color:var(--page-text); margin-bottom:8px; }
+
+/* 搜索区 */
+.search-row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.search-field { display:flex; align-items:center; gap:6px; font-size:12px; }
+.search-field label { color:var(--page-text3); white-space:nowrap; }
+.search-input {
+  width:180px; height:28px;
+  background:#fff; border:1px solid #d9d9d9;
+  border-radius:4px; padding:0 8px;
+  font-size:12px; color:var(--page-text);
+  display:flex; align-items:center;
+  transition:border-color 0.3s, box-shadow 0.3s;
+}
+.search-input.focused { border-color:var(--primary); box-shadow:0 0 0 2px rgba(22,119,255,0.08); }
+.s-cursor { width:1px; height:13px; background:var(--primary); animation:blink 0.8s infinite; display:none; margin-left:1px; }
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+.search-select {
+  width:150px; height:28px;
+  background:#fff; border:1px solid #d9d9d9;
+  border-radius:4px; padding:0 8px;
+  font-size:12px; color:var(--page-text3);
+  display:flex; align-items:center; justify-content:space-between;
+}
+.search-btn {
+  padding:0 16px; height:28px; border-radius:4px;
+  background:var(--primary); font-size:12px; color:#fff;
+  font-weight:500; cursor:default; display:flex; align-items:center;
+  transition:all 0.3s;
+}
+.search-btn.highlight { box-shadow:0 0 0 3px rgba(22,119,255,0.2); transform:scale(1.03); }
+.reset-btn {
+  padding:0 12px; height:28px; border-radius:4px;
+  border:1px solid #d9d9d9; font-size:12px; color:var(--page-text2);
+  cursor:default; display:flex; align-items:center; background:#fff;
+}
+
+/* 分类筛选 */
+.filter-area { padding:8px 18px 6px; flex-shrink:0; border-bottom:1px solid var(--page-border2); }
+.filter-row { display:flex; align-items:flex-start; gap:6px; margin-bottom:4px; font-size:11px; }
+.filter-label { color:var(--page-text3); width:56px; flex-shrink:0; padding-top:3px; }
+.filter-tags { display:flex; flex-wrap:wrap; gap:3px; }
+.ftag {
+  padding:2px 8px; border-radius:3px; font-size:11px;
+  color:var(--page-text2); cursor:default; transition:all 0.2s;
+  border:1px solid transparent; background:transparent;
+}
+.ftag:hover { background:var(--page-hover); }
+.ftag.selected { color:var(--primary); background:var(--page-tag-bg); border-color:#bfdbfe; font-weight:500; }
+
+/* 标签表格 */
+.tag-table-wrap { flex:1; overflow:auto; }
+.tag-table-wrap::-webkit-scrollbar { width:4px; height:4px; }
+.tag-table-wrap::-webkit-scrollbar-thumb { background:#ddd; border-radius:2px; }
+.tag-table { width:100%; border-collapse:collapse; font-size:12px; }
+.tag-table thead tr { background:#fafafa; position:sticky; top:0; z-index:1; }
+.tag-table th {
+  padding:6px 8px; font-size:11px; color:var(--page-text3);
+  font-weight:500; text-align:left; white-space:nowrap;
+  border-bottom:1px solid var(--page-border);
+}
+.tag-table tbody tr { border-bottom:1px solid var(--page-border2); transition:background 0.15s; }
+.tag-table tbody tr:hover { background:#faf9ff; }
+.tag-table td { padding:6px 8px; color:var(--page-text2); white-space:nowrap; }
+.tag-table td.name { color:var(--page-text); font-weight:500; }
+.tag-table td.desc { color:var(--page-text3); max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tag-table td.name { white-space:nowrap; }
+.status-on { display:inline-block; padding:1px 7px; border-radius:3px; font-size:10px; background:var(--page-green-bg); color:var(--green); border:1px solid #a7f3d0; }
+.type-mine { display:inline-block; padding:1px 7px; border-radius:3px; font-size:10px; background:var(--page-blue-bg); color:var(--blue); border:1px solid #bfdbfe; }
+.type-dig { display:inline-block; padding:1px 7px; border-radius:3px; font-size:10px; background:var(--page-tag-bg); color:var(--primary); border:1px solid #bfdbfe; }
+.view-link { color:var(--primary); font-size:12px; cursor:default; padding:2px 6px; border-radius:3px; transition:all 0.2s; }
+.view-link:hover { background:var(--page-tag-bg); }
+.view-link.highlight { background:var(--page-tag-bg); box-shadow:0 0 0 2px rgba(22,119,255,0.25); }
+.pct-green { color:var(--green); font-weight:500; }
+.pct-blue { color:var(--blue); font-weight:500; }
+.pct-dim { color:var(--page-text3); }
+
+/* 高亮行 */
+tr.row-hl { background:#faf5ff !important; }
+
+/* ===== 场景B：标签详情 ===== */
+.tag-detail-page { flex:1; overflow:hidden; display:flex; flex-direction:column; }
+
+/* 面包屑导航 */
+.breadcrumb {
+  height:36px; flex-shrink:0;
+  display:flex; align-items:center; gap:6px;
+  padding:0 18px; border-bottom:1px solid var(--page-border2);
+  font-size:12px; color:var(--page-text3);
+}
+.breadcrumb .bc-link { color:var(--primary); cursor:default; }
+.breadcrumb .bc-sep { color:#ccc; }
+.breadcrumb .bc-cur { color:var(--page-text); }
+
+/* 详情标题区 */
+.detail-title-area {
+  padding:14px 18px 10px; flex-shrink:0;
+  border-bottom:1px solid var(--page-border2);
+}
+.detail-tag-name {
+  font-size:17px; font-weight:700; color:var(--page-text);
+  display:flex; align-items:center; gap:8px; margin-bottom:6px;
+}
+.detail-tag-name .name-bar { width:4px; height:18px; border-radius:2px; background:linear-gradient(180deg,var(--primary-light),var(--primary)); flex-shrink:0; }
+.detail-meta { display:flex; flex-wrap:wrap; gap:12px; font-size:11px; color:var(--page-text3); }
+.detail-meta span { display:flex; align-items:center; gap:3px; }
+.detail-desc-text { font-size:12px; color:var(--page-text2); margin-top:6px; }
+
+/* 覆盖率指标卡 */
+.metric-cards { display:flex; gap:10px; padding:12px 18px; flex-shrink:0; }
+.metric-card {
+  flex:1; padding:10px 14px; border-radius:6px;
+  background:#fff; border:1px solid var(--page-border);
+  text-align:center; transition:all 0.4s;
+  box-shadow:0 1px 3px rgba(0,0,0,0.04);
+}
+.metric-card.lit { border-color:var(--primary-light); background:var(--page-tag-bg); box-shadow:0 0 0 2px rgba(22,119,255,0.08); }
+.metric-card-label { font-size:10px; color:var(--page-text3); margin-bottom:5px; }
+.metric-card-val { font-size:20px; font-weight:700; color:var(--primary); }
+
+/* 详情主体 */
+.detail-body { flex:1; display:flex; overflow:hidden; }
+.detail-left {
+  width:170px; flex-shrink:0; padding:12px 14px;
+  border-right:1px solid var(--page-border2); overflow:hidden;
+  background:var(--page-nav);
+}
+.detail-section-title { font-size:10px; color:var(--page-text3); font-weight:600; margin-bottom:8px; letter-spacing:1px; text-transform:uppercase; }
+.detail-kv { margin-bottom:7px; }
+.detail-kv .k { font-size:10px; color:var(--page-text3); margin-bottom:2px; }
+.detail-kv .v { font-size:11px; color:var(--page-text2); line-height:1.5; }
+.detail-right { flex:1; overflow:hidden; display:flex; flex-direction:column; padding:12px 14px; }
+
+/* 详情右侧tab */
+.detail-tabs { display:flex; gap:0; border-bottom:1px solid var(--page-border); margin-bottom:10px; flex-shrink:0; }
+.detail-tab { padding:6px 14px; font-size:12px; color:var(--page-text3); cursor:default; border-bottom:2px solid transparent; transition:all 0.2s; }
+.detail-tab.active { color:var(--primary); border-bottom-color:var(--primary); font-weight:500; }
+
+/* 取值分布表格 */
+.dist-table { width:100%; border-collapse:collapse; }
+.dist-table th { font-size:10px; color:var(--page-text3); padding:4px 8px; text-align:left; border-bottom:1px solid var(--page-border); background:#fafafa; }
+.dist-table td { font-size:11px; color:var(--page-text2); padding:5px 8px; border-bottom:1px solid var(--page-border2); }
+.dist-table td.rank { color:var(--page-text3); width:28px; text-align:center; font-weight:600; }
+.dist-table td.rank.top1 { color:#F59E0B; }
+.dist-table td.rank.top2 { color:#9CA3AF; }
+.dist-table td.rank.top3 { color:#CD7F32; }
+.dist-bar-wrap { width:110px; height:5px; background:#f0eeff; border-radius:3px; overflow:hidden; display:inline-block; vertical-align:middle; margin-right:6px; }
+.dist-bar { height:100%; border-radius:3px; background:linear-gradient(90deg,var(--primary),var(--primary-light)); width:0%; transition:width 1s cubic-bezier(.22,1,.36,1); }
+.dist-bar.blue { background:linear-gradient(90deg,var(--blue),var(--blue-light)); }
+.dist-pct { font-size:11px; color:var(--page-text2); }
+.scrollable { overflow-y:auto; flex:1; }
+.scrollable::-webkit-scrollbar { width:3px; }
+.scrollable::-webkit-scrollbar-thumb { background:#bfdbfe; border-radius:2px; }
+
+/* ===== 鼠标光标 ===== */
+#cursor {
+  position:fixed; z-index:9999; pointer-events:none;
+  width:24px; height:24px;
+  transform:translate(-4px,-4px);
+  transition:left 0.6s cubic-bezier(.22,1,.36,1), top 0.6s cubic-bezier(.22,1,.36,1);
+  filter:drop-shadow(0 2px 8px rgba(124,58,237,0.8));
+}
+#cursor svg { width:100%; height:100%; }
+
+/* 点击波纹 */
+.ripple {
+  position:fixed; z-index:9998; pointer-events:none;
+  width:32px; height:32px; border-radius:50%;
+  border:1.5px solid var(--primary);
+  transform:translate(-50%,-50%) scale(0);
+  animation:rippleAnim 0.5s ease-out forwards;
+}
+@keyframes rippleAnim { to { transform:translate(-50%,-50%) scale(2.5); opacity:0; } }
+
+/* zoom 遮罩 */
+#zoom-mask {
+  position:fixed; inset:0; z-index:500; pointer-events:none; opacity:0;
+  transition:opacity 0.5s;
+  background:radial-gradient(circle var(--zm-r,100px) at var(--zm-x,50%) var(--zm-y,50%),
+    transparent 0%, transparent 55%, rgba(0,0,0,0.55) 100%);
+}
+#zoom-mask.on { opacity:1; }
+
+/* ===== 进度条（浏览器底部） ===== */
+#progress-bar {
+  height:2px; flex-shrink:0;
+  background:rgba(22,119,255,0.06);
+}
+#progress-fill {
+  height:100%; width:0%;
+  background:linear-gradient(90deg,var(--primary),var(--primary-light));
+  transition:width 0.4s ease;
+}
+
+/* ===== 解说词（浏览器外底部，不与页面重叠） ===== */
+#step-label {
+  margin-top:12px;
+  background:rgba(15,8,40,0.8);
+  border:1px solid rgba(105,177,255,0.2);
+  border-radius:20px; padding:5px 20px;
+  font-size:12px; color:rgba(196,181,253,0.85);
+  white-space:nowrap; backdrop-filter:blur(10px);
+  transition:opacity 0.3s; z-index:10;
+  box-shadow:0 2px 16px rgba(22,119,255,0.12);
+  letter-spacing:0.3px;
+}
+
+/* ===== 动画 ===== */
+@keyframes fadeUp { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+.fade-up { animation:fadeUp 0.35s ease both; }
+</style>
+</head>
+<body>
+
+<div class="bg-glow"></div>
+<canvas id="bg-canvas"></canvas>
+
+<div id="cursor">
+  <svg viewBox="0 0 24 24" fill="none">
+    <path d="M3 3L11 22L14 14L22 11L3 3Z" fill="white" stroke="#1677FF" stroke-width="1.5" stroke-linejoin="round"/>
+  </svg>
+</div>
+<div id="zoom-mask"></div>
+
+<div id="stage">
+  <div class="browser" id="browser">
+
+    <!-- 浏览器顶栏 -->
+    <div class="browser-bar">
+      <div class="bdot" style="background:#FF5F57"></div>
+      <div class="bdot" style="background:#FEBC2E"></div>
+      <div class="bdot" style="background:#28C840"></div>
+      <div class="burl">tower.amap.com/tag-market</div>
+    </div>
+
+    <!-- 塔台顶部导航 -->
+    <div class="tatai-nav">
+      <div class="tatai-logo">
+        <svg viewBox="0 0 24 24" fill="none">
+          <rect x="10" y="15" width="4" height="7" rx="1" fill="#1677FF"/>
+          <rect x="8" y="11" width="8" height="5" rx="1" fill="#1677FF"/>
+          <rect x="6" y="7" width="12" height="5" rx="1" fill="#69B1FF"/>
+          <path d="M3 6 Q12 1 21 6" stroke="#06B6D4" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+          <circle cx="12" cy="6" r="2" fill="#06B6D4"/>
+        </svg>
+        塔台
+      </div>
+      <div class="top-tab" id="tab-home">首页</div>
+      <div class="top-tab active" id="tab-tag">标签市场</div>
+      <div class="top-tab" id="tab-crowd">圈人服务</div>
+      <div class="top-tab" id="tab-insight">洞察分析</div>
+      <div class="top-tab" id="tab-ai">AI人群运营助手 <span class="new-badge">new</span></div>
+      <div class="top-tab" id="tab-help" style="margin-left:auto;font-size:12px;">帮助文档</div>
+    </div>
+
+    <!-- 主内容区 -->
+    <div class="main-area">
+      <!-- 左侧边栏 -->
+      <div class="sidebar">
+        <div class="sidebar-group-label">标签市场</div>
+        <div class="sidebar-item active"><div class="si-dot"></div>查看标签</div>
+      </div>
+
+      <!-- 内容区 -->
+      <div class="content" id="content-area">
+
+        <!-- 场景A：标签列表 -->
+        <div class="scene active" id="scene-tag-list">
+          <div class="tag-list-page">
+            <!-- 通知条（仅列表页显示） -->
+            <div class="notice-bar" style="background:linear-gradient(90deg,#e6f4ff,#f0f7ff);border-bottom:1px solid #bfdbfe;color:#1677FF;">
+              <span class="notice-tag" style="background:#1677FF;">AI</span>
+              <span>AI人群运营助手：支持全网信息检索、多源专业研究报告、深度分析高德内部数据、自动生成提案报告</span>
+              <span class="notice-link" style="color:#1677FF;">详情 &rsaquo;</span>
+            </div>
+            <div class="page-header">
+              <div class="page-title" style="display:flex;align-items:center;gap:8px;">
+                <span style="width:3px;height:14px;border-radius:2px;background:var(--primary);display:inline-block;flex-shrink:0;"></span>
+                查看标签
+              </div>
+              <div class="search-row">
+                <div class="search-field">
+                  <label>标签名称：</label>
+                  <div class="search-input" id="search-input-el">
+                    <span id="search-typed"></span>
+                    <span class="s-cursor" id="search-cursor"></span>
+                  </div>
+                </div>
+                <div class="search-field">
+                  <label>标签类型：</label>
+                  <div class="search-select"><span>请选择</span><span style="font-size:10px;color:#bbb;">▾</span></div>
+                </div>
+                <div class="search-btn" id="search-btn-el">查询</div>
+                <div class="reset-btn">重置</div>
+              </div>
+            </div>
+
+            <!-- 三级分类 -->
+            <div class="filter-area">
+              <div class="filter-row">
+                <div class="filter-label">一级类目：</div>
+                <div class="filter-tags">
+                  <div class="ftag selected">全部(775)</div>
+                  <div class="ftag">基础属性(55)</div>
+                  <div class="ftag">行为属性(642)</div>
+                  <div class="ftag">认知属性(75)</div>
+                  <div class="ftag">行业属性(2)</div>
+                  <div class="ftag">策略人群(1)</div>
+                </div>
+              </div>
+              <div class="filter-row">
+                <div class="filter-label">二级类目：</div>
+                <div class="filter-tags">
+                  <div class="ftag selected">全部(775)</div>
+                  <div class="ftag">生理属性(2)</div>
+                  <div class="ftag">家庭属性(6)</div>
+                  <div class="ftag">社会属性(21)</div>
+                  <div class="ftag">位置属性(15)</div>
+                  <div class="ftag">设备属性(4)</div>
+                  <div class="ftag">行为属性(640)</div>
+                  <div class="ftag">L2场景偏好(50)</div>
+                </div>
+              </div>
+              <div class="filter-row">
+                <div class="filter-label">三级类目：</div>
+                <div class="filter-tags">
+                  <div class="ftag selected">全部(775)</div>
+                  <div class="ftag">年龄(1)</div>
+                  <div class="ftag">性别(1)</div>
+                  <div class="ftag">婚育(3)</div>
+                  <div class="ftag">职业(6)</div>
+                  <div class="ftag">出行行为(250)</div>
+                  <div class="ftag">转化行为(382)</div>
+                  <div class="ftag">消费偏好(38)</div>
+                  <div class="ftag">活跃行为(3)</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 标签表格 -->
+            <div class="tag-table-wrap">
+              <table class="tag-table">
+                <thead>
+                  <tr>
+                    <th style="width:38px;">ID</th>
+                    <th style="width:90px;">标签名称</th>
+                    <th>标签描述</th>
+                    <th style="width:48px;">状态</th>
+                    <th style="width:52px;">类型</th>
+                    <th style="width:64px;">支持操作</th>
+                    <th style="width:52px;">准确率</th>
+                    <th style="width:60px;">日活覆盖</th>
+                    <th style="width:60px;">月活覆盖</th>
+                    <th style="width:60px;">年活覆盖</th>
+                    <th style="width:84px;">上架时间</th>
+                    <th style="width:32px;">操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>2823</td>
+                    <td class="name">粉丝量级</td>
+                    <td class="desc">按粉丝数量分为6个量级：0-1K、1K-1W、1W-10W...</td>
+                    <td><span class="status-on">已上架</span></td>
+                    <td><span class="type-mine">行为类</span></td>
+                    <td class="pct-dim">人群圈选</td>
+                    <td class="pct-dim">—</td>
+                    <td class="pct-green">31.2%</td>
+                    <td class="pct-green">68.4%</td>
+                    <td class="pct-blue">52.1%</td>
+                    <td class="pct-dim" style="font-size:11px;">2026-03-31</td>
+                    <td><span class="view-link">查看</span></td>
+                  </tr>
+                  <tr>
+                    <td>2820</td>
+                    <td class="name">真探等级</td>
+                    <td class="desc">高德真探用户等级，分为见习、银牌、金牌、铂金、钻石</td>
+                    <td><span class="status-on">已上架</span></td>
+                    <td><span class="type-mine">行为类</span></td>
+                    <td class="pct-dim">洞察分析</td>
+                    <td class="pct-dim">—</td>
+                    <td class="pct-green">18.7%</td>
+                    <td class="pct-green">42.3%</td>
+                    <td class="pct-blue">38.9%</td>
+                    <td class="pct-dim" style="font-size:11px;">2026-03-30</td>
+                    <td><span class="view-link">查看</span></td>
+                  </tr>
+                  <tr>
+                    <td>2819</td>
+                    <td class="name">写评活跃度</td>
+                    <td class="desc">用户写评论频率：新用户、近7天活跃、近14天活跃...</td>
+                    <td><span class="status-on">已上架</span></td>
+                    <td><span class="type-mine">行为类</span></td>
+                    <td class="pct-dim">人群圈选</td>
+                    <td class="pct-dim">—</td>
+                    <td class="pct-green">22.5%</td>
+                    <td class="pct-green">55.8%</td>
+                    <td class="pct-blue">47.2%</td>
+                    <td class="pct-dim" style="font-size:11px;">2026-03-30</td>
+                    <td><span class="view-link">查看</span></td>
+                  </tr>
+                  <tr id="row-age">
+                    <td>4</td>
+                    <td class="name" style="color:var(--primary);">年龄</td>
+                    <td class="desc">用户年龄段，从18岁以下到60岁以上共9个分段</td>
+                    <td><span class="status-on">已上架</span></td>
+                    <td><span class="type-dig">挖掘类</span></td>
+                    <td class="pct-dim">洞察分析</td>
+                    <td class="pct-green">62.0%</td>
+                    <td class="pct-green">94.9%</td>
+                    <td class="pct-green">80.6%</td>
+                    <td class="pct-blue">44.2%</td>
+                    <td class="pct-dim" style="font-size:11px;">2025-07-09</td>
+                    <td><span class="view-link" id="view-age-btn">查看</span></td>
+                  </tr>
+                  <tr>
+                    <td>2793</td>
+                    <td class="name">高德八大策略人群</td>
+                    <td class="desc">覆盖商务精英、亲子家庭、银发族等8类核心用户群</td>
+                    <td><span class="status-on">已上架</span></td>
+                    <td><span class="type-dig">挖掘类</span></td>
+                    <td class="pct-dim">洞察分析</td>
+                    <td class="pct-dim">—</td>
+                    <td class="pct-green">76.3%</td>
+                    <td class="pct-green">88.1%</td>
+                    <td class="pct-blue">71.4%</td>
+                    <td class="pct-dim" style="font-size:11px;">2025-12-08</td>
+                    <td><span class="view-link">查看</span></td>
+                  </tr>
+                  <tr>
+                    <td>2771</td>
+                    <td class="name">预测外卖员</td>
+                    <td class="desc">根据蜂鸟配送App近30日月活预测是否为外卖员</td>
+                    <td><span class="status-on">已上架</span></td>
+                    <td><span class="type-dig">挖掘类</span></td>
+                    <td class="pct-dim">人群圈选</td>
+                    <td class="pct-green">80.0%</td>
+                    <td class="pct-green">1.7%</td>
+                    <td class="pct-dim">0.9%</td>
+                    <td class="pct-dim">0.4%</td>
+                    <td class="pct-dim" style="font-size:11px;">2025-09-10</td>
+                    <td><span class="view-link">查看</span></td>
+                  </tr>
+                  <tr>
+                    <td>2766</td>
+                    <td class="name">是否电车</td>
+                    <td class="desc">预测是否有电车；否 - 油车或者无车</td>
+                    <td><span class="status-on">已上架</span></td>
+                    <td><span class="type-dig">挖掘类</span></td>
+                    <td class="pct-dim">人群圈选</td>
+                    <td class="pct-green">84.0%</td>
+                    <td class="pct-dim">—</td>
+                    <td class="pct-dim">—</td>
+                    <td class="pct-dim">—</td>
+                    <td class="pct-dim" style="font-size:11px;">2025-07-29</td>
+                    <td><span class="view-link">查看</span></td>
+                  </tr>
+                  <tr>
+                    <td>2763</td>
+                    <td class="name">运动偏好-异地整体</td>
+                    <td class="desc">运动偏好异地整体综合评分，基于出行行为分析</td>
+                    <td><span class="status-on">已上架</span></td>
+                    <td><span class="type-dig">挖掘类</span></td>
+                    <td class="pct-dim">洞察分析</td>
+                    <td class="pct-dim">—</td>
+                    <td class="pct-green">50.5%</td>
+                    <td class="pct-green">31.9%</td>
+                    <td class="pct-blue">12.4%</td>
+                    <td class="pct-dim" style="font-size:11px;">2025-07-09</td>
+                    <td><span class="view-link">查看</span></td>
+                  </tr>
+                  <tr>
+                    <td>2765</td>
+                    <td class="name">活动 id</td>
+                    <td class="desc">活动 id，用于关联特定运营活动的用户标识</td>
+                    <td><span class="status-on">已上架</span></td>
+                    <td><span class="type-mine">行为类</span></td>
+                    <td class="pct-dim">人群圈选</td>
+                    <td class="pct-dim">—</td>
+                    <td class="pct-dim">—</td>
+                    <td class="pct-dim">—</td>
+                    <td class="pct-dim">—</td>
+                    <td class="pct-dim" style="font-size:11px;">2025-07-17</td>
+                    <td><span class="view-link">查看</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- 场景B：标签详情 -->
+        <div class="scene" id="scene-tag-detail">
+          <div class="tag-detail-page">
+
+            <!-- 面包屑 -->
+            <div class="breadcrumb">
+              <span class="bc-link">标签市场</span>
+              <span class="bc-sep">/</span>
+              <span class="bc-link">查看标签</span>
+              <span class="bc-sep">/</span>
+              <span class="bc-cur">年龄</span>
+            </div>
+
+            <!-- 标题区 -->
+            <div class="detail-title-area">
+              <div class="detail-tag-name">
+                <div class="name-bar"></div>
+                年龄
+                <span class="type-dig" style="font-size:11px;font-weight:400;">挖掘类</span>
+                <span class="status-on" style="font-size:11px;font-weight:400;">已上架</span>
+              </div>
+              <div class="detail-meta">
+                <span>负责人：静烽</span>
+                <span>标签ID：4</span>
+                <span>关联字段：age_group_merge</span>
+                <span>更新周期：日更新</span>
+                <span>上架时间：2025-07-09</span>
+              </div>
+              <div class="detail-desc-text">标签描述：用户年龄段，从18岁以下到60岁以上共分为9个分段，基于用户行为数据挖掘预测</div>
+            </div>
+
+            <!-- 覆盖率指标卡 -->
+            <div class="metric-cards">
+              <div class="metric-card" id="mc-day">
+                <div class="metric-card-label">日活覆盖率</div>
+                <div class="metric-card-val" id="mc-day-val">—</div>
+              </div>
+              <div class="metric-card" id="mc-month">
+                <div class="metric-card-label">月活覆盖率</div>
+                <div class="metric-card-val" id="mc-month-val">—</div>
+              </div>
+              <div class="metric-card" id="mc-year">
+                <div class="metric-card-label">年活覆盖率</div>
+                <div class="metric-card-val" id="mc-year-val">—</div>
+              </div>
+              <div class="metric-card" id="mc-acc">
+                <div class="metric-card-label">准确率</div>
+                <div class="metric-card-val" id="mc-acc-val">—</div>
+              </div>
+            </div>
+
+            <!-- 详情主体 -->
+            <div class="detail-body">
+              <!-- 左：基础信息 -->
+              <div class="detail-left">
+                <div class="detail-section-title">基础信息</div>
+                <div class="detail-kv"><div class="k">标签类目</div><div class="v">基础属性 / 生理属性 / 年龄</div></div>
+                <div class="detail-kv"><div class="k">标签类型</div><div class="v">挖掘类</div></div>
+                <div class="detail-kv"><div class="k">取值格式</div><div class="v">区间枚举（LIST）</div></div>
+                <div class="detail-kv"><div class="k">数据类型</div><div class="v">STRING</div></div>
+                <div class="detail-kv"><div class="k">支持操作</div><div class="v">洞察分析</div></div>
+                <div class="detail-section-title" style="margin-top:10px;">更新信息</div>
+                <div class="detail-kv"><div class="k">更新周期</div><div class="v">每日</div></div>
+                <div class="detail-kv"><div class="k">数据源</div><div class="v">用户行为预测模型</div></div>
+                <div class="detail-kv"><div class="k">上架时间</div><div class="v">2025-07-09</div></div>
+              </div>
+
+              <!-- 右：取值分布 -->
+              <div class="detail-right">
+                <div class="detail-tabs">
+                  <div class="detail-tab active">取值分布</div>
+                  <div class="detail-tab">覆盖量信息</div>
+                  <div class="detail-tab">产出信息</div>
+                </div>
+                <div style="font-size:11px;color:var(--page-text3);margin-bottom:8px;flex-shrink:0;">取值分布 Top10（基于月活用户）</div>
+                <div class="scrollable" id="dist-scroll">
+                  <table class="dist-table">
+                    <thead>
+                      <tr>
+                        <th style="width:28px;">序号</th>
+                        <th>取值</th>
+                        <th>描述</th>
+                        <th>用户占比</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td class="rank top1">1</td>
+                        <td>[25,34]</td><td>25-34岁</td>
+                        <td><div class="dist-bar-wrap"><div class="dist-bar" data-w="45%"></div></div><span class="dist-pct">45.2%</span></td>
+                      </tr>
+                      <tr>
+                        <td class="rank top2">2</td>
+                        <td>[35,44]</td><td>35-44岁</td>
+                        <td><div class="dist-bar-wrap"><div class="dist-bar" data-w="28%"></div></div><span class="dist-pct">28.1%</span></td>
+                      </tr>
+                      <tr>
+                        <td class="rank top3">3</td>
+                        <td>[18,24]</td><td>18-24岁</td>
+                        <td><div class="dist-bar-wrap"><div class="dist-bar" data-w="14%"></div></div><span class="dist-pct">14.3%</span></td>
+                      </tr>
+                      <tr>
+                        <td class="rank">4</td>
+                        <td>[45,54]</td><td>45-54岁</td>
+                        <td><div class="dist-bar-wrap"><div class="dist-bar" data-w="7%"></div></div><span class="dist-pct">7.0%</span></td>
+                      </tr>
+                      <tr>
+                        <td class="rank">5</td>
+                        <td>[55,64]</td><td>55-64岁</td>
+                        <td><div class="dist-bar-wrap"><div class="dist-bar" data-w="3.1%"></div></div><span class="dist-pct">3.1%</span></td>
+                      </tr>
+                      <tr>
+                        <td class="rank">6</td>
+                        <td>&gt;=65</td><td>65岁及以上</td>
+                        <td><div class="dist-bar-wrap"><div class="dist-bar" data-w="1.3%"></div></div><span class="dist-pct">1.3%</span></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /content -->
+    </div><!-- /main-area -->
+
+    <!-- 进度条（浏览器底部） -->
+    <div id="progress-bar"><div id="progress-fill"></div></div>
+
+  </div><!-- /browser -->
+
+  <!-- 解说词（浏览器外，不重叠） -->
+  <div id="step-label">正在加载演示...</div>
+
+</div><!-- /stage -->
+
+<script>
+// ===== 粒子背景 =====
+const canvas = document.getElementById('bg-canvas');
+const ctx = canvas.getContext('2d');
+let W, H;
+const pts = [];
+function resize(){ W=canvas.width=innerWidth; H=canvas.height=innerHeight; }
+resize(); addEventListener('resize', resize);
+for(let i=0;i<60;i++) pts.push({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.3,vy:(Math.random()-.5)*.3,r:Math.random()*1.2+.3,a:Math.random()*.3+.06});
+(function drawBg(){
+  ctx.clearRect(0,0,W,H);
+  pts.forEach(p=>{
+    p.x+=p.vx; p.y+=p.vy;
+    if(p.x<0)p.x=W; if(p.x>W)p.x=0;
+    if(p.y<0)p.y=H; if(p.y>H)p.y=0;
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fillStyle=`rgba(124,58,237,${p.a})`; ctx.fill();
+  });
+  requestAnimationFrame(drawBg);
+})();
+
+// ===== 工具函数 =====
+const cursor = document.getElementById('cursor');
+const zoomMask = document.getElementById('zoom-mask');
+const progressFill = document.getElementById('progress-fill');
+const stepLabel = document.getElementById('step-label');
+const browser = document.getElementById('browser');
+
+function moveTo(x,y){ cursor.style.left=x+'px'; cursor.style.top=y+'px'; }
+function ripple(x,y){
+  const r=document.createElement('div'); r.className='ripple';
+  r.style.left=x+'px'; r.style.top=y+'px';
+  document.body.appendChild(r); setTimeout(()=>r.remove(),550);
+}
+function zoomOn(el, r=80){
+  const rc=el.getBoundingClientRect();
+  const x=rc.left+rc.width/2, y=rc.top+rc.height/2;
+  zoomMask.style.setProperty('--zm-x', x+'px');
+  zoomMask.style.setProperty('--zm-y', y+'px');
+  zoomMask.style.setProperty('--zm-r', r+'px');
+  zoomMask.classList.add('on');
+}
+function zoomOff(){ zoomMask.classList.remove('on'); }
+function setLabel(t){ stepLabel.style.opacity=0; setTimeout(()=>{ stepLabel.textContent=t; stepLabel.style.opacity=1; },250); }
+function setProgress(p){ progressFill.style.width=p+'%'; }
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+function center(el){ const r=el.getBoundingClientRect(); return {x:r.left+r.width/2, y:r.top+r.height/2}; }
+
+function showScene(id){
+  document.querySelectorAll('.scene').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function animateMetric(elId, target, dur=350){
+  const el=document.getElementById(elId);
+  const num=parseFloat(target);
+  const suf=target.includes('%')? '%':'';
+  const start=Date.now();
+  (function tick(){
+    const p=Math.min((Date.now()-start)/dur,1);
+    el.textContent=(num*p).toFixed(1)+suf;
+    if(p<1) requestAnimationFrame(tick); else el.textContent=target;
+  })();
+}
+
+function animateBars(){
+  document.querySelectorAll('#scene-tag-detail .dist-bar').forEach((b,i)=>{
+    const w=b.getAttribute('data-w');
+    setTimeout(()=>{ b.style.width=w; }, i*90);
+  });
+}
+function resetBars(){
+  document.querySelectorAll('.dist-bar').forEach(b=>{ b.style.width='0%'; });
+}
+
+async function typeIn(elId, curId, text, delay=100){
+  const el=document.getElementById(elId);
+  const cur=document.getElementById(curId);
+  el.textContent=''; cur.style.display='inline-block';
+  for(const ch of text){ el.textContent+=ch; await sleep(delay); }
+}
+
+// ===== 主流程 =====
+async function runDemo(){
+  // 重置
+  showScene('scene-tag-list');
+  setProgress(0);
+  browser.classList.remove('zoomed');
+  zoomOff();
+  document.getElementById('search-typed').textContent='';
+  document.getElementById('search-cursor').style.display='none';
+  document.getElementById('search-input-el').classList.remove('focused');
+  document.getElementById('search-btn-el').classList.remove('highlight');
+  document.getElementById('view-age-btn').classList.remove('highlight');
+  document.getElementById('row-age').classList.remove('row-hl');
+  ['mc-day','mc-month','mc-year','mc-acc'].forEach(id=>{ document.getElementById(id).classList.remove('lit'); });
+  ['mc-day-val','mc-month-val','mc-year-val','mc-acc-val'].forEach(id=>{ document.getElementById(id).textContent='—'; });
+  document.getElementById('dist-scroll').scrollTop=0;
+  resetBars();
+  moveTo(innerWidth/2, innerHeight/2);
+  await sleep(700);
+
+  // Step 1: 移到搜索框
+  setLabel('在标签市场搜索需要的标签');
+  setProgress(8);
+  const inputEl=document.getElementById('search-input-el');
+  const ic=center(inputEl);
+  moveTo(ic.x, ic.y);
+  await sleep(650);
+  ripple(ic.x, ic.y);
+  inputEl.classList.add('focused');
+
+  // Step 2: 输入「年龄」
+  setLabel('输入标签名称「年龄」');
+  setProgress(18);
+  await sleep(200);
+  await typeIn('search-typed','search-cursor','年龄', 130);
+  await sleep(400);
+
+  // Step 3: 点击查询
+  setLabel('点击查询，筛选匹配标签');
+  setProgress(28);
+  const btnEl=document.getElementById('search-btn-el');
+  const bc=center(btnEl);
+  moveTo(bc.x, bc.y);
+  await sleep(550);
+  zoomOn(btnEl, 60);
+  btnEl.classList.add('highlight');
+  await sleep(650);
+  ripple(bc.x, bc.y);
+  zoomOff();
+  btnEl.classList.remove('highlight');
+  document.getElementById('search-cursor').style.display='none';
+  await sleep(400);
+
+  // 高亮年龄行
+  const ageRow=document.getElementById('row-age');
+  ageRow.classList.add('row-hl');
+  await sleep(800);
+
+  // Step 4: zoom in 年龄行
+  setLabel('找到标签「年龄」— 挖掘类，日活覆盖率 94.9%，准确率 62.0%');
+  setProgress(42);
+  zoomOn(ageRow, 160);
+  const viewBtn=document.getElementById('view-age-btn');
+  const vc=center(viewBtn);
+  moveTo(vc.x - 30, vc.y + 22);
+  await sleep(1400);
+  zoomOff();
+
+  // Step 5: 点击查看
+  setLabel('点击「查看」进入标签详情页');
+  setProgress(55);
+  moveTo(vc.x, vc.y);
+  await sleep(500);
+  viewBtn.classList.add('highlight');
+  zoomOn(viewBtn, 50);
+  await sleep(600);
+  ripple(vc.x, vc.y);
+  zoomOff();
+  viewBtn.classList.remove('highlight');
+  await sleep(300);
+
+  // Step 6: 进入详情页
+  setLabel('标签详情 — 覆盖率与取值分布一目了然');
+  setProgress(65);
+  showScene('scene-tag-detail');
+  await sleep(400);
+
+  // 指标卡逐一点亮（先移光标，再点亮，等动画完成）
+  const metrics=[
+    ['mc-day','mc-day-val','94.9%'],
+    ['mc-month','mc-month-val','80.6%'],
+    ['mc-year','mc-year-val','44.2%'],
+    ['mc-acc','mc-acc-val','62.0%'],
+  ];
+  for(const [cid,vid,val] of metrics){
+    const mc=center(document.getElementById(cid));
+    moveTo(mc.x, mc.y + 30);
+    await sleep(500); // 等光标到位
+    document.getElementById(cid).classList.add('lit');
+    animateMetric(vid, val, 300);
+    await sleep(600); // 等数字滚完再继续
+  }
+  await sleep(200); // 确保最后一张完成
+
+  // Step 7: 取值分布
+  setLabel('取值分布 — 25-34岁用户占比最高，达 45.2%');
+  setProgress(80);
+  await sleep(500);
+  animateBars();
+
+  const distScroll=document.getElementById('dist-scroll');
+  const dc=center(distScroll);
+  moveTo(dc.x + 150, dc.y - 30);
+  await sleep(900);
+
+  // zoom in 条形图区域
+  zoomOn(distScroll, 190);
+  await sleep(1600);
+  zoomOff();
+
+  // 滚动
+  setLabel('滑动查看各年龄段完整分布');
+  setProgress(90);
+  let sc=0;
+  const si=setInterval(()=>{
+    sc+=3; distScroll.scrollTop=sc;
+    if(sc>=80) clearInterval(si);
+  },40);
+  await sleep(1400);
+
+  setProgress(100);
+  setLabel('标签市场 · 775个标签，覆盖基础 / 行为 / 认知三大类目');
+  await sleep(3500);
+  runDemo();
+}
+
+window.addEventListener('load',()=>{ setTimeout(runDemo, 500); });
+</script>
+</body>
+</html>
