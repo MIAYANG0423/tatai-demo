@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>塔台 · 地理位置圈选</title>
+<style>
+:root {
+  --primary: #1677FF;
+  --primary-light: #69B1FF;
+  --primary-dark: #0958D9;
+  --primary-bg: #e6f4ff;
+  --primary-border: #91caff;
+  --green: #10B981;
+  --green-bg: #f0fdf4;
+  --red: #FF4D4F;
+  --orange: #FA8C16;
+  --bg-outer: #0a1628;
+  --page-bg: #fff;
+  --page-nav: #fafafa;
+  --page-border: #e8e8e8;
+  --page-border2: #f0f0f0;
+  --text: #1a1a2e;
+  --text2: #555577;
+  --text3: #999aaa;
+  --map-bg: #f2efe9;
+  --map-road: #fff;
+  --map-road2: #e8e0d0;
+  --map-green: #c8e6c9;
+  --map-water: #b3d9f7;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{width:100%;height:100%;overflow:hidden;}
+body{font-family:-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;background:var(--bg-outer);}
+
+.bg-glow{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:radial-gradient(ellipse 60% 50% at 15% 20%,rgba(22,119,255,0.3) 0%,transparent 60%),
+    radial-gradient(ellipse 40% 35% at 85% 75%,rgba(6,182,212,0.15) 0%,transparent 55%),
+    radial-gradient(ellipse 50% 30% at 70% 10%,rgba(22,119,255,0.1) 0%,transparent 50%);}
+canvas#bg-canvas{position:fixed;inset:0;z-index:0;pointer-events:none;}
+
+#stage{position:relative;z-index:1;width:100vw;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+
+.browser{
+  width:min(1160px,96vw);height:min(680px,86vh);
+  background:var(--page-bg);border:1px solid rgba(22,119,255,0.2);
+  border-radius:14px;box-shadow:0 0 80px rgba(22,119,255,0.2),0 40px 100px rgba(0,0,0,0.5);
+  display:flex;flex-direction:column;overflow:hidden;position:relative;
+  transition:transform 0.7s cubic-bezier(.22,1,.36,1),box-shadow 0.7s;
+}
+.browser.zoomed{transform:scale(1.03);box-shadow:0 0 120px rgba(22,119,255,0.35),0 50px 120px rgba(0,0,0,0.6);}
+
+.browser-bar{height:36px;flex-shrink:0;background:#f0f0f5;border-bottom:1px solid #ddd;display:flex;align-items:center;gap:7px;padding:0 14px;}
+.bdot{width:11px;height:11px;border-radius:50%;}
+.burl{flex:1;margin:0 14px;background:#fff;border:1px solid #ddd;border-radius:5px;height:22px;display:flex;align-items:center;padding:0 10px;font-size:11px;color:#999;}
+
+/* 顶部导航 */
+.tatai-nav{height:46px;flex-shrink:0;background:var(--page-nav);border-bottom:1px solid var(--page-border);display:flex;align-items:center;padding:0 16px;gap:0;}
+.tatai-logo{display:flex;align-items:center;gap:7px;font-size:15px;font-weight:700;color:var(--primary);margin-right:24px;flex-shrink:0;}
+.tatai-logo svg{width:22px;height:22px;}
+.top-tab{padding:0 14px;height:46px;display:flex;align-items:center;font-size:13px;color:var(--text2);cursor:default;white-space:nowrap;border-bottom:2px solid transparent;}
+.top-tab.active{color:var(--primary);border-bottom-color:var(--primary);font-weight:500;}
+.new-badge{font-size:9px;padding:1px 5px;border-radius:4px;background:var(--red);color:#fff;margin-left:4px;font-weight:700;}
+
+/* 主内容 */
+.main-area{flex:1;display:flex;overflow:hidden;}
+.sidebar{width:130px;flex-shrink:0;background:var(--page-nav);border-right:1px solid var(--page-border);padding:10px 0;}
+.sidebar-group{font-size:10px;color:var(--text3);padding:6px 14px 4px;letter-spacing:1px;font-weight:500;}
+.sidebar-item{display:flex;align-items:center;gap:7px;padding:8px 14px;font-size:12px;color:var(--text2);cursor:default;}
+.sidebar-item.active{color:var(--primary);background:var(--primary-bg);border-right:2px solid var(--primary);font-weight:500;}
+.si-dot{width:5px;height:5px;border-radius:50%;background:#ddd;flex-shrink:0;}
+.sidebar-item.active .si-dot{background:var(--primary);}
+
+.content{flex:1;overflow:hidden;position:relative;background:var(--page-bg);}
+
+/* 场景 */
+.scene{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity 0.4s;display:flex;flex-direction:column;}
+.scene.active{opacity:1;pointer-events:auto;}
+
+/* ===== 场景A：人群列表 ===== */
+.crowd-list-page{width:100%;height:100%;display:flex;flex-direction:column;}
+.page-header2{padding:14px 18px 12px;flex-shrink:0;border-bottom:1px solid var(--page-border2);display:flex;align-items:center;justify-content:space-between;}
+.page-title2{font-size:15px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:8px;}
+.page-title2 .bar{width:3px;height:15px;border-radius:2px;background:var(--primary);display:inline-block;}
+.add-btn{padding:0 16px;height:30px;border-radius:4px;background:var(--primary);color:#fff;font-size:12px;font-weight:500;display:flex;align-items:center;gap:4px;cursor:default;transition:all 0.3s;flex-shrink:0;}
+.add-btn.highlight{box-shadow:0 0 0 3px rgba(22,119,255,0.25);transform:scale(1.04);}
+
+.crowd-table-wrap{flex:1;overflow:auto;padding:0 18px;}
+.crowd-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px;}
+.crowd-table th{padding:7px 10px;font-size:11px;color:var(--text3);font-weight:500;text-align:left;border-bottom:1px solid var(--page-border);white-space:nowrap;background:#fafafa;}
+.crowd-table td{padding:7px 10px;color:var(--text2);border-bottom:1px solid var(--page-border2);white-space:nowrap;}
+.crowd-table td.name{color:var(--text);font-weight:500;}
+.tag-online{display:inline-block;padding:1px 7px;border-radius:3px;font-size:10px;background:var(--green-bg);color:var(--green);border:1px solid #a7f3d0;}
+.tag-type{display:inline-block;padding:1px 7px;border-radius:3px;font-size:10px;background:var(--primary-bg);color:var(--primary);border:1px solid var(--primary-border);}
+
+/* ===== 场景B：创建人群面板 ===== */
+.create-panel{width:100%;height:100%;display:flex;overflow:hidden;}
+
+/* 左侧表单 */
+.panel-left{width:220px;flex-shrink:0;border-right:1px solid var(--page-border);padding:16px 14px;overflow-y:auto;background:var(--page-nav);}
+.panel-left::-webkit-scrollbar{width:3px;}
+.panel-left::-webkit-scrollbar-thumb{background:#ddd;border-radius:2px;}
+.form-section{margin-bottom:14px;}
+.form-label{font-size:11px;color:var(--text3);margin-bottom:4px;}
+.form-label .required{color:var(--red);}
+.form-input{width:100%;height:28px;border:1px solid #d9d9d9;border-radius:4px;padding:0 8px;font-size:12px;color:var(--text);background:#fff;display:flex;align-items:center;}
+.form-input.filled{color:var(--text);border-color:#d9d9d9;}
+.form-select{width:100%;height:28px;border:1px solid #d9d9d9;border-radius:4px;padding:0 8px;font-size:12px;color:var(--text2);background:#fff;display:flex;align-items:center;justify-content:space-between;}
+.form-select .arrow{font-size:9px;color:#bbb;}
+.form-row{display:flex;gap:6px;}
+.form-row .form-input{flex:1;}
+.panel-section-title{font-size:11px;color:var(--text3);font-weight:600;letter-spacing:1px;margin:12px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--page-border2);}
+.crowd-type-row{display:flex;gap:6px;margin-bottom:10px;}
+.crowd-type-btn{flex:1;height:28px;border-radius:4px;border:1px solid #d9d9d9;font-size:11px;color:var(--text2);display:flex;align-items:center;justify-content:center;cursor:default;background:#fff;}
+.crowd-type-btn.active{border-color:var(--primary);color:var(--primary);background:var(--primary-bg);}
+
+/* 右侧条件区 */
+.panel-right{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+.condition-tabs{height:38px;flex-shrink:0;display:flex;border-bottom:1px solid var(--page-border);padding:0 14px;gap:0;background:#fff;}
+.cond-tab{padding:0 14px;height:38px;display:flex;align-items:center;font-size:12px;color:var(--text3);cursor:default;border-bottom:2px solid transparent;white-space:nowrap;gap:4px;}
+.cond-tab.active{color:var(--primary);border-bottom-color:var(--primary);font-weight:500;}
+.cond-tab .new-badge{font-size:8px;padding:1px 4px;border-radius:3px;background:var(--red);color:#fff;font-weight:700;}
+
+/* 地图区域 */
+.map-area{flex:1;display:flex;overflow:hidden;position:relative;}
+
+/* 位置类型左侧 */
+.loc-type-panel{width:160px;flex-shrink:0;border-right:1px solid var(--page-border);padding:10px 8px;overflow-y:auto;background:var(--page-nav);}
+.loc-type-panel::-webkit-scrollbar{width:3px;}
+.loc-type-title{font-size:10px;color:var(--text3);font-weight:600;margin-bottom:8px;padding:0 4px;}
+.loc-card{padding:8px 10px;border-radius:6px;border:1.5px solid transparent;margin-bottom:6px;cursor:default;transition:all 0.25s;background:#fff;}
+.loc-card.selected{border-color:var(--primary);background:var(--primary-bg);}
+.loc-card-header{display:flex;align-items:center;gap:6px;margin-bottom:3px;}
+.loc-icon{width:22px;height:22px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:12px;background:var(--primary-bg);flex-shrink:0;}
+.loc-card.selected .loc-icon{background:var(--primary);color:#fff;}
+.loc-name{font-size:12px;font-weight:500;color:var(--text);}
+.loc-card.selected .loc-name{color:var(--primary);}
+.loc-desc{font-size:10px;color:var(--text3);line-height:1.4;}
+
+/* 地图主体 */
+.map-main{flex:1;position:relative;overflow:hidden;}
+canvas#map-canvas{position:absolute;inset:0;width:100%;height:100%;}
+.map-search{position:absolute;top:10px;right:10px;z-index:10;display:flex;gap:6px;}
+.map-search-input{width:140px;height:28px;background:#fff;border:1px solid #d9d9d9;border-radius:4px;padding:0 8px;font-size:11px;color:var(--text2);display:flex;align-items:center;box-shadow:0 2px 6px rgba(0,0,0,0.1);}
+.map-zoom{position:absolute;right:10px;bottom:60px;z-index:10;display:flex;flex-direction:column;gap:2px;}
+.map-zoom-btn{width:24px;height:24px;background:#fff;border:1px solid #ddd;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--text2);cursor:default;box-shadow:0 1px 4px rgba(0,0,0,0.1);}
+
+/* POI 下拉 */
+.poi-dropdown{position:absolute;z-index:100;background:#fff;border:1px solid #e0e0e0;border-radius:6px;box-shadow:0 4px 16px rgba(0,0,0,0.12);width:260px;overflow:hidden;display:none;}
+.poi-dropdown.show{display:block;}
+.poi-item{padding:8px 12px;font-size:12px;cursor:default;border-bottom:1px solid #f5f5f5;transition:background 0.15s;}
+.poi-item:last-child{border-bottom:none;}
+.poi-item:hover,.poi-item.selected{background:var(--primary-bg);}
+.poi-item .poi-name{color:var(--text);font-weight:500;margin-bottom:2px;}
+.poi-item .poi-addr{color:var(--text3);font-size:10px;}
+
+/* 底部条件组 */
+.condition-bar{flex-shrink:0;border-top:1px solid var(--page-border);padding:10px 14px;background:#fff;}
+.cond-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.cond-tag{width:22px;height:22px;border-radius:4px;background:var(--primary);color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.cond-select{height:26px;border:1px solid #d9d9d9;border-radius:4px;padding:0 8px;font-size:11px;color:var(--text2);background:#fff;display:flex;align-items:center;gap:4px;white-space:nowrap;}
+.cond-select .arrow{font-size:9px;color:#bbb;}
+.cond-search{height:26px;border:1px solid #d9d9d9;border-radius:4px;padding:0 8px;font-size:11px;color:var(--text);background:#fff;display:flex;align-items:center;min-width:120px;position:relative;transition:border-color 0.3s,box-shadow 0.3s;}
+.cond-search.focused{border-color:var(--primary);box-shadow:0 0 0 2px rgba(22,119,255,0.1);}
+.cond-search .s-cursor{width:1px;height:12px;background:var(--primary);animation:blink 0.8s infinite;display:none;margin-left:1px;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+.cond-text{font-size:11px;color:var(--text2);white-space:nowrap;}
+.cond-radius{height:26px;border:1px solid #d9d9d9;border-radius:4px;padding:0 8px;font-size:11px;color:var(--text);background:#fff;display:flex;align-items:center;gap:4px;min-width:70px;}
+.cond-add{font-size:11px;color:var(--primary);cursor:default;padding:0 6px;}
+
+/* 底部操作栏 */
+.action-bar{flex-shrink:0;border-top:1px solid var(--page-border);padding:10px 18px;display:flex;align-items:center;justify-content:flex-end;gap:10px;background:#fafafa;}
+.btn-cancel{padding:0 16px;height:30px;border:1px solid #d9d9d9;border-radius:4px;font-size:12px;color:var(--text2);background:#fff;cursor:default;}
+.btn-estimate{padding:0 16px;height:30px;border-radius:4px;background:#fff;border:1px solid var(--primary);font-size:12px;color:var(--primary);cursor:default;transition:all 0.3s;display:flex;align-items:center;gap:4px;}
+.btn-estimate.highlight{background:var(--primary-bg);box-shadow:0 0 0 2px rgba(22,119,255,0.2);}
+.btn-confirm{padding:0 20px;height:30px;border-radius:4px;background:var(--primary);font-size:12px;color:#fff;cursor:default;transition:all 0.3s;}
+.btn-confirm.highlight{box-shadow:0 0 0 3px rgba(22,119,255,0.25);transform:scale(1.04);}
+
+/* 预估结果弹窗 */
+.estimate-popup{position:absolute;bottom:60px;right:18px;background:#fff;border:1px solid var(--primary-border);border-radius:8px;padding:12px 16px;box-shadow:0 4px 20px rgba(22,119,255,0.15);display:none;z-index:50;}
+.estimate-popup.show{display:block;}
+.estimate-num{font-size:22px;font-weight:700;color:var(--primary);text-align:center;}
+.estimate-label{font-size:11px;color:var(--text3);text-align:center;margin-top:2px;}
+
+/* 成功提示 */
+.success-toast{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) scale(0);background:#fff;border-radius:12px;padding:24px 32px;box-shadow:0 8px 40px rgba(22,119,255,0.2);text-align:center;z-index:200;transition:transform 0.4s cubic-bezier(.22,1,.36,1);}
+.success-toast.show{transform:translate(-50%,-50%) scale(1);}
+.success-icon{width:48px;height:48px;border-radius:50%;background:var(--green-bg);display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:24px;}
+.success-title{font-size:15px;font-weight:600;color:var(--text);margin-bottom:4px;}
+.success-sub{font-size:12px;color:var(--text3);}
+
+/* 进度条 */
+#progress-bar{height:2px;flex-shrink:0;background:rgba(22,119,255,0.08);}
+#progress-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--primary),var(--primary-light));transition:width 0.4s ease;}
+
+/* 解说词 */
+#step-label{margin-top:12px;background:rgba(10,22,40,0.85);border:1px solid rgba(22,119,255,0.2);border-radius:20px;padding:5px 22px;font-size:12px;color:rgba(105,177,255,0.9);white-space:nowrap;backdrop-filter:blur(10px);transition:opacity 0.3s;box-shadow:0 2px 16px rgba(22,119,255,0.12);letter-spacing:0.3px;}
+
+/* 鼠标 */
+#cursor{position:fixed;z-index:9999;pointer-events:none;width:24px;height:24px;transform:translate(-4px,-4px);transition:left 0.6s cubic-bezier(.22,1,.36,1),top 0.6s cubic-bezier(.22,1,.36,1);filter:drop-shadow(0 2px 8px rgba(22,119,255,0.8));}
+.ripple{position:fixed;z-index:9998;pointer-events:none;width:32px;height:32px;border-radius:50%;border:1.5px solid var(--primary);transform:translate(-50%,-50%) scale(0);animation:rippleAnim 0.5s ease-out forwards;}
+@keyframes rippleAnim{to{transform:translate(-50%,-50%) scale(2.5);opacity:0;}}
+#zoom-mask{position:fixed;inset:0;z-index:500;pointer-events:none;opacity:0;transition:opacity 0.5s;background:radial-gradient(circle var(--zm-r,100px) at var(--zm-x,50%) var(--zm-y,50%),transparent 0%,transparent 55%,rgba(0,0,0,0.5) 100%);}
+#zoom-mask.on{opacity:1;}
+</style>
+</head>
+<body>
+<div class="bg-glow"></div>
+<canvas id="bg-canvas"></canvas>
+<div id="cursor"><svg viewBox="0 0 24 24" fill="none"><path d="M3 3L11 22L14 14L22 11L3 3Z" fill="white" stroke="#1677FF" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
+<div id="zoom-mask"></div>
+
+<div id="stage">
+  <div class="browser" id="browser">
+    <div class="browser-bar">
+      <div class="bdot" style="background:#FF5F57"></div>
+      <div class="bdot" style="background:#FEBC2E"></div>
+      <div class="bdot" style="background:#28C840"></div>
+      <div class="burl">tower.amap.com/crowd-service</div>
+    </div>
+
+    <div class="tatai-nav">
+      <div class="tatai-logo">
+        <svg viewBox="0 0 24 24" fill="none">
+          <rect x="10" y="15" width="4" height="7" rx="1" fill="#1677FF"/>
+          <rect x="8" y="11" width="8" height="5" rx="1" fill="#1677FF"/>
+          <rect x="6" y="7" width="12" height="5" rx="1" fill="#69B1FF"/>
+          <path d="M3 6 Q12 1 21 6" stroke="#06B6D4" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+          <circle cx="12" cy="6" r="2" fill="#06B6D4"/>
+        </svg>
+        塔台
+      </div>
+      <div class="top-tab">首页</div>
+      <div class="top-tab">标签市场</div>
+      <div class="top-tab active">圈人服务</div>
+      <div class="top-tab">洞察分析</div>
+      <div class="top-tab">AI人群运营助手 <span class="new-badge">new</span></div>
+    </div>
+
+    <div class="main-area">
+      <div class="sidebar">
+        <div class="sidebar-group">圈人服务</div>
+        <div class="sidebar-item active"><div class="si-dot"></div>离线人群</div>
+        <div class="sidebar-item"><div class="si-dot"></div>实时人群</div>
+        <div class="sidebar-item"><div class="si-dot"></div>人群广场</div>
+      </div>
+
+      <div class="content" id="content-area">
+
+        <!-- 场景A：人群列表 -->
+        <div class="scene active" id="scene-list">
+          <div class="crowd-list-page">
+            <div class="page-header2">
+              <div class="page-title2"><span class="bar"></span>离线人群</div>
+              <div class="add-btn" id="add-btn">+ 新增人群</div>
+            </div>
+            <div class="crowd-table-wrap">
+              <table class="crowd-table">
+                <thead>
+                  <tr>
+                    <th>人群名称</th><th>人群ID</th><th>状态</th><th>人群类型</th><th>ID类型</th><th>人群数量</th><th>创建人</th><th>更新时间</th><th>操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="name">高价值用户_Q1</td><td>CRW_20260312_001</td>
+                    <td><span class="tag-online">已就绪</span></td>
+                    <td><span class="tag-type">条件圈选</span></td>
+                    <td>adiu</td><td>1,823,440</td><td>张明</td><td>2026-04-12</td>
+                    <td style="color:var(--primary);font-size:12px;">查看</td>
+                  </tr>
+                  <tr>
+                    <td class="name">30天活跃用户</td><td>CRW_20260318_002</td>
+                    <td><span class="tag-online">已就绪</span></td>
+                    <td><span class="tag-type">标签圈选</span></td>
+                    <td>adiu</td><td>5,621,300</td><td>李华</td><td>2026-04-10</td>
+                    <td style="color:var(--primary);font-size:12px;">查看</td>
+                  </tr>
+                  <tr>
+                    <td class="name">北京商圈周边用户</td><td>CRW_20260401_003</td>
+                    <td><span class="tag-online">已就绪</span></td>
+                    <td><span class="tag-type">地图圈选</span></td>
+                    <td>adiu</td><td>2,380,000</td><td>王芳</td><td>2026-04-08</td>
+                    <td style="color:var(--primary);font-size:12px;">查看</td>
+                  </tr>
+                  <tr>
+                    <td class="name">新用户_近7天</td><td>CRW_20260405_004</td>
+                    <td><span class="tag-online">已就绪</span></td>
+                    <td><span class="tag-type">行为圈选</span></td>
+                    <td>adiu</td><td>892,100</td><td>陈静</td><td>2026-04-06</td>
+                    <td style="color:var(--primary);font-size:12px;">查看</td>
+                  </tr>
+                  <tr>
+                    <td class="name">亲子出行人群</td><td>CRW_20260410_005</td>
+                    <td><span class="tag-online">已就绪</span></td>
+                    <td><span class="tag-type">标签圈选</span></td>
+                    <td>adiu</td><td>3,140,200</td><td>刘洋</td><td>2026-04-03</td>
+                    <td style="color:var(--primary);font-size:12px;">查看</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- 场景B：创建面板 -->
+        <div class="scene" id="scene-create">
+          <div class="create-panel">
+
+            <!-- 左侧表单 -->
+            <div class="panel-left">
+              <div class="panel-section-title">基本信息</div>
+              <div class="form-section">
+                <div class="form-label"><span class="required">*</span> 人群名称</div>
+                <div class="form-input filled">地理位置圈选</div>
+              </div>
+              <div class="form-section">
+                <div class="form-label">人群类型</div>
+                <div class="crowd-type-row">
+                  <div class="crowd-type-btn active">离线人群</div>
+                  <div class="crowd-type-btn">实时人群</div>
+                </div>
+              </div>
+              <div class="form-section">
+                <div class="form-label">ID类型</div>
+                <div class="form-select"><span>adiu</span><span class="arrow">▾</span></div>
+              </div>
+              <div class="form-section">
+                <div class="form-label">有效期</div>
+                <div class="form-row">
+                  <div class="form-input filled">2026-04-16</div>
+                  <div style="font-size:11px;color:var(--text3);display:flex;align-items:center;padding:0 2px;">至</div>
+                  <div class="form-input filled">2026-06-15</div>
+                </div>
+              </div>
+              <div class="form-section">
+                <div class="form-label">更新频率</div>
+                <div class="form-select"><span>每日更新</span><span class="arrow">▾</span></div>
+              </div>
+              <div class="panel-section-title">导出设置</div>
+              <div class="form-section">
+                <div class="form-label">导出平台</div>
+                <div class="form-select"><span>Meta（端内）</span><span class="arrow">▾</span></div>
+              </div>
+              <div class="form-section">
+                <div class="form-label">备注</div>
+                <div class="form-input" style="height:48px;align-items:flex-start;padding-top:6px;color:var(--text3);">选填</div>
+              </div>
+            </div>
+
+            <!-- 右侧 -->
+            <div class="panel-right">
+              <div class="condition-tabs">
+                <div class="cond-tab" id="tab-label">标签</div>
+                <div class="cond-tab" id="tab-crowd2">人群</div>
+                <div class="cond-tab" id="tab-behavior">行为</div>
+                <div class="cond-tab active" id="tab-map">地图 <span class="new-badge">NEW</span></div>
+              </div>
+
+              <!-- 地图区域 -->
+              <div class="map-area" id="map-area">
+                <!-- 位置类型左侧 -->
+                <div class="loc-type-panel">
+                  <div class="loc-type-title">选择位置类型</div>
+                  <div class="loc-card selected" id="loc-home">
+                    <div class="loc-card-header">
+                      <div class="loc-icon" id="loc-home-icon">🏠</div>
+                      <div class="loc-name">家位置</div>
+                    </div>
+                    <div class="loc-desc">用户居住地在所选POI附近</div>
+                  </div>
+                  <div class="loc-card" id="loc-work">
+                    <div class="loc-card-header">
+                      <div class="loc-icon">🏢</div>
+                      <div class="loc-name">工作地位置</div>
+                    </div>
+                    <div class="loc-desc">公司地址在所选POI附近</div>
+                  </div>
+                  <div class="loc-card" id="loc-stay">
+                    <div class="loc-card-header">
+                      <div class="loc-icon">📍</div>
+                      <div class="loc-name">驻留位置</div>
+                    </div>
+                    <div class="loc-desc">曾驻留在所选POI附近</div>
+                  </div>
+                  <div class="loc-card" id="loc-nav">
+                    <div class="loc-card-header">
+                      <div class="loc-icon">🔵</div>
+                      <div class="loc-name">导航位置</div>
+                    </div>
+                    <div class="loc-desc">曾导航到所选POI附近</div>
+                  </div>
+                  <div class="loc-card" id="loc-pay">
+                    <div class="loc-card-header">
+                      <div class="loc-icon">💳</div>
+                      <div class="loc-name">交易位置</div>
+                    </div>
+                    <div class="loc-desc">在所选POI附近发生过交易</div>
+                  </div>
+                </div>
+
+                <!-- 地图主体 -->
+                <div class="map-main" id="map-main">
+                  <canvas id="map-canvas"></canvas>
+                  <div class="map-search">
+                    <div class="map-search-input">🔍 搜索城市或地点</div>
+                  </div>
+                  <div class="map-zoom">
+                    <div class="map-zoom-btn">+</div>
+                    <div class="map-zoom-btn">−</div>
+                  </div>
+                  <!-- POI下拉 -->
+                  <div class="poi-dropdown" id="poi-dropdown">
+                    <div class="poi-item"><div class="poi-name">麦当劳（东安市场店）</div><div class="poi-addr">王府井大街138号东安市场B1层</div></div>
+                    <div class="poi-item"><div class="poi-name">麦当劳（apm店）</div><div class="poi-addr">王府井大街138号apm购物中心B1</div></div>
+                    <div class="poi-item"><div class="poi-name">麦当劳（航天桥店）</div><div class="poi-addr">北三环西路甲2号航天桥商圈</div></div>
+                    <div class="poi-item" id="poi-gulou"><div class="poi-name">麦当劳（旧鼓楼大街店）</div><div class="poi-addr">旧鼓楼大街47号1、B1层</div></div>
+                    <div class="poi-item"><div class="poi-name">麦当劳（西单大悦城店）</div><div class="poi-addr">西单北大街131号大悦城4层</div></div>
+                  </div>
+                  <!-- 预估弹窗 -->
+                  <div class="estimate-popup" id="estimate-popup">
+                    <div class="estimate-num">约 238 万人</div>
+                    <div class="estimate-label">预估覆盖用户量</div>
+                  </div>
+                  <!-- 成功提示 -->
+                  <div class="success-toast" id="success-toast">
+                    <div class="success-icon">✓</div>
+                    <div class="success-title">人群创建成功</div>
+                    <div class="success-sub">地理位置圈选 · 约 238 万人</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 底部条件组 -->
+              <div class="condition-bar" id="condition-bar">
+                <div class="cond-group">
+                  <div class="cond-tag">A1</div>
+                  <div class="cond-select"><span>家位置</span><span class="arrow">▾</span></div>
+                  <div class="cond-text">在</div>
+                  <div class="cond-select"><span>POI名称</span><span class="arrow">▾</span></div>
+                  <div class="cond-search" id="cond-search">
+                    <span id="cond-typed"></span>
+                    <span class="s-cursor" id="cond-cursor"></span>
+                  </div>
+                  <div class="cond-text">附近</div>
+                  <div class="cond-radius" id="cond-radius"><span id="radius-val">1.0</span><span style="color:var(--text3)">km</span></div>
+                  <div class="cond-add">+ 添加条件</div>
+                </div>
+              </div>
+
+              <!-- 操作栏 -->
+              <div class="action-bar">
+                <div class="btn-cancel">取消</div>
+                <div class="btn-estimate" id="btn-estimate">人群量级预估</div>
+                <div class="btn-confirm" id="btn-confirm">确定</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+    <div id="progress-bar"><div id="progress-fill"></div></div>
+  </div>
+  <div id="step-label">正在加载演示...</div>
+</div>
+
+<script>
+// ===== 粒子背景 =====
+const bgCanvas = document.getElementById('bg-canvas');
+const bgCtx = bgCanvas.getContext('2d');
+let BW, BH;
+const pts = [];
+function resizeBg(){ BW=bgCanvas.width=innerWidth; BH=bgCanvas.height=innerHeight; }
+resizeBg(); addEventListener('resize', resizeBg);
+for(let i=0;i<55;i++) pts.push({x:Math.random()*BW,y:Math.random()*BH,vx:(Math.random()-.5)*.25,vy:(Math.random()-.5)*.25,r:Math.random()*1.2+.3,a:Math.random()*.2+.05});
+(function drawBg(){
+  bgCtx.clearRect(0,0,BW,BH);
+  pts.forEach(p=>{
+    p.x+=p.vx; p.y+=p.vy;
+    if(p.x<0)p.x=BW; if(p.x>BW)p.x=0;
+    if(p.y<0)p.y=BH; if(p.y>BH)p.y=0;
+    bgCtx.beginPath(); bgCtx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    bgCtx.fillStyle=`rgba(22,119,255,${p.a})`; bgCtx.fill();
+  });
+  requestAnimationFrame(drawBg);
+})();
+
+// ===== 地图绘制 =====
+const mapCanvas = document.getElementById('map-canvas');
+const mCtx = mapCanvas.getContext('2d');
+let mapW, mapH;
+// POI圆圈参数
+let showCircle = false;
+let circleX = 0, circleY = 0, circleR = 0, circleTargetR = 0;
+
+function resizeMap(){
+  const rect = document.getElementById('map-main').getBoundingClientRect();
+  mapW = mapCanvas.width = rect.width;
+  mapH = mapCanvas.height = rect.height;
+  drawMap();
+}
+
+function drawMap(){
+  if(!mapW || !mapH) return;
+  const c = mCtx;
+  c.clearRect(0,0,mapW,mapH);
+
+  // 底色
+  c.fillStyle = '#f2efe9';
+  c.fillRect(0,0,mapW,mapH);
+
+  // 公园/绿地
+  const parks = [
+    {x:0.18,y:0.15,w:0.08,h:0.12},
+    {x:0.55,y:0.08,w:0.12,h:0.1},
+    {x:0.72,y:0.55,w:0.1,h:0.14},
+    {x:0.1,y:0.6,w:0.09,h:0.12},
+    {x:0.42,y:0.72,w:0.08,h:0.1},
+  ];
+  c.fillStyle = '#c8e6c9';
+  parks.forEach(p=>{ c.beginPath(); c.roundRect(p.x*mapW,p.y*mapH,p.w*mapW,p.h*mapH,4); c.fill(); });
+
+  // 水系
+  c.fillStyle = '#b3d9f7';
+  c.beginPath(); c.ellipse(0.35*mapW,0.45*mapH,0.06*mapW,0.04*mapH,0,0,Math.PI*2); c.fill();
+
+  // 主干道（三环模拟）
+  c.strokeStyle = '#fff'; c.lineWidth = 8; c.lineCap='round';
+  // 外环
+  c.beginPath();
+  c.moveTo(0.2*mapW, 0.1*mapH);
+  c.bezierCurveTo(0.7*mapW,0.05*mapH, 0.92*mapW,0.3*mapH, 0.9*mapW,0.6*mapH);
+  c.bezierCurveTo(0.88*mapW,0.9*mapH, 0.6*mapW,0.95*mapH, 0.2*mapW,0.9*mapH);
+  c.bezierCurveTo(0.05*mapW,0.85*mapH, 0.05*mapW,0.4*mapH, 0.2*mapW,0.1*mapH);
+  c.stroke();
+
+  // 内环
+  c.lineWidth = 6;
+  c.beginPath();
+  c.moveTo(0.32*mapW, 0.22*mapH);
+  c.bezierCurveTo(0.6*mapW,0.18*mapH, 0.78*mapW,0.35*mapH, 0.76*mapW,0.58*mapH);
+  c.bezierCurveTo(0.74*mapW,0.78*mapH, 0.55*mapW,0.82*mapH, 0.32*mapW,0.8*mapH);
+  c.bezierCurveTo(0.18*mapW,0.76*mapH, 0.18*mapW,0.42*mapH, 0.32*mapW,0.22*mapH);
+  c.stroke();
+
+  // 横向主路（长安街）
+  c.lineWidth = 7;
+  c.beginPath(); c.moveTo(0,0.48*mapH); c.lineTo(mapW,0.48*mapH); c.stroke();
+
+  // 纵向主路
+  c.beginPath(); c.moveTo(0.5*mapW,0); c.lineTo(0.5*mapW,mapH); c.stroke();
+
+  // 次级道路
+  c.strokeStyle = '#e8e0d0'; c.lineWidth = 3;
+  [[0,0.3,1,0.3],[0,0.65,1,0.65],[0.28,0,0.28,1],[0.72,0,0.72,1],
+   [0,0.15,0.5,0.48],[0.5,0.48,1,0.15],[0,0.8,0.5,0.48],[0.5,0.48,1,0.8]
+  ].forEach(([x1,y1,x2,y2])=>{
+    c.beginPath(); c.moveTo(x1*mapW,y1*mapH); c.lineTo(x2*mapW,y2*mapH); c.stroke();
+  });
+
+  // 覆盖圆
+  if(showCircle && circleR > 0){
+    c.beginPath(); c.arc(circleX, circleY, circleR, 0, Math.PI*2);
+    c.fillStyle = 'rgba(22,119,255,0.12)'; c.fill();
+    c.strokeStyle = '#1677FF'; c.lineWidth = 2; c.stroke();
+  }
+
+  // POI 标记
+  if(showCircle){
+    const px = circleX, py = circleY;
+    c.fillStyle = '#1677FF';
+    c.beginPath();
+    c.arc(px, py-14, 8, 0, Math.PI*2);
+    c.fill();
+    c.beginPath();
+    c.moveTo(px-5, py-10);
+    c.lineTo(px+5, py-10);
+    c.lineTo(px, py-2);
+    c.closePath();
+    c.fill();
+    c.fillStyle = '#fff';
+    c.beginPath(); c.arc(px, py-14, 3, 0, Math.PI*2); c.fill();
+
+    // 半径标注
+    c.fillStyle = '#1677FF';
+    c.font = '11px PingFang SC, sans-serif';
+    c.fillText('1.3 km', px + circleR + 4, py);
+  }
+}
+
+// 圆圈动画
+let circleAnimId = null;
+function animateCircle(tx, ty, targetR){
+  showCircle = true; circleX = tx; circleY = ty; circleR = 0; circleTargetR = targetR;
+  if(circleAnimId) cancelAnimationFrame(circleAnimId);
+  function step(){
+    circleR += (circleTargetR - circleR) * 0.1;
+    drawMap();
+    if(Math.abs(circleR - circleTargetR) > 1) circleAnimId = requestAnimationFrame(step);
+    else { circleR = circleTargetR; drawMap(); }
+  }
+  step();
+}
+
+// ===== 工具函数 =====
+const cursor = document.getElementById('cursor');
+const zoomMask = document.getElementById('zoom-mask');
+const progressFill = document.getElementById('progress-fill');
+const stepLabel = document.getElementById('step-label');
+const browser = document.getElementById('browser');
+
+function moveTo(x,y){ cursor.style.left=x+'px'; cursor.style.top=y+'px'; }
+function ripple(x,y){ const r=document.createElement('div'); r.className='ripple'; r.style.left=x+'px'; r.style.top=y+'px'; document.body.appendChild(r); setTimeout(()=>r.remove(),550); }
+function zoomOn(el,r=80){ const rc=el.getBoundingClientRect(); const x=rc.left+rc.width/2,y=rc.top+rc.height/2; zoomMask.style.setProperty('--zm-x',x+'px'); zoomMask.style.setProperty('--zm-y',y+'px'); zoomMask.style.setProperty('--zm-r',r+'px'); zoomMask.classList.add('on'); }
+function zoomOff(){ zoomMask.classList.remove('on'); }
+function setLabel(t){ stepLabel.style.opacity=0; setTimeout(()=>{ stepLabel.textContent=t; stepLabel.style.opacity=1; },250); }
+function setProgress(p){ progressFill.style.width=p+'%'; }
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+function center(el){ const r=el.getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height/2}; }
+function showScene(id){ document.querySelectorAll('.scene').forEach(s=>s.classList.remove('active')); document.getElementById(id).classList.add('active'); }
+
+async function typeIn(typedId, curId, text, delay=110){
+  const el=document.getElementById(typedId), cur=document.getElementById(curId);
+  el.textContent=''; cur.style.display='inline-block';
+  for(const ch of text){ el.textContent+=ch; await sleep(delay); }
+}
+
+// ===== 主流程 =====
+async function runDemo(){
+  // 重置
+  showScene('scene-list');
+  setProgress(0);
+  browser.classList.remove('zoomed');
+  zoomOff();
+  showCircle = false;
+  document.getElementById('add-btn').classList.remove('highlight');
+  document.getElementById('poi-dropdown').classList.remove('show');
+  document.getElementById('estimate-popup').classList.remove('show');
+  document.getElementById('success-toast').classList.remove('show');
+  document.getElementById('btn-estimate').classList.remove('highlight');
+  document.getElementById('btn-confirm').classList.remove('highlight');
+  document.getElementById('cond-typed').textContent='';
+  document.getElementById('cond-cursor').style.display='none';
+  document.getElementById('cond-search').classList.remove('focused');
+  document.getElementById('radius-val').textContent='1.0';
+  document.querySelectorAll('.loc-card').forEach(c=>c.classList.remove('selected'));
+  document.getElementById('loc-home').classList.add('selected');
+  drawMap();
+  moveTo(innerWidth/2, innerHeight/2);
+  await sleep(800);
+
+  // Step 1: 移到「+新增人群」
+  setLabel('进入圈人服务，点击「+ 新增人群」');
+  setProgress(8);
+  const addBtn = document.getElementById('add-btn');
+  const ac = center(addBtn);
+  moveTo(ac.x, ac.y);
+  await sleep(700);
+  zoomOn(addBtn, 70);
+  addBtn.classList.add('highlight');
+  await sleep(700);
+  ripple(ac.x, ac.y);
+  zoomOff();
+  addBtn.classList.remove('highlight');
+  await sleep(400);
+
+  // Step 2: 进入创建面板
+  setLabel('填写人群基本信息，进入条件圈选');
+  setProgress(18);
+  showScene('scene-create');
+  await sleep(600);
+  resizeMap();
+
+  // Step 3: 点击「地图」tab
+  setLabel('点击「地图」Tab，使用地理位置圈选（全新功能）');
+  setProgress(28);
+  const tabMap = document.getElementById('tab-map');
+  const tc = center(tabMap);
+  moveTo(tc.x, tc.y);
+  await sleep(700);
+  zoomOn(tabMap, 60);
+  await sleep(700);
+  ripple(tc.x, tc.y);
+  zoomOff();
+  await sleep(400);
+
+  // Step 4: 点击「家位置」
+  setLabel('选择位置类型：家位置 — 圈选居住在附近的用户');
+  setProgress(38);
+  const locHome = document.getElementById('loc-home');
+  const lc = center(locHome);
+  moveTo(lc.x, lc.y);
+  await sleep(700);
+  ripple(lc.x, lc.y);
+  document.querySelectorAll('.loc-card').forEach(c=>c.classList.remove('selected'));
+  locHome.classList.add('selected');
+  await sleep(600);
+
+  // Step 5: 移到POI搜索框，输入
+  setLabel('在搜索框输入 POI 名称「麦当劳」');
+  setProgress(50);
+  const condSearch = document.getElementById('cond-search');
+  const sc2 = center(condSearch);
+  moveTo(sc2.x, sc2.y);
+  await sleep(600);
+  ripple(sc2.x, sc2.y);
+  condSearch.classList.add('focused');
+  await sleep(200);
+  await typeIn('cond-typed','cond-cursor','麦当劳', 130);
+  await sleep(400);
+
+  // Step 6: 显示下拉，点选鼓楼大街店
+  setLabel('从搜索结果中选择「旧鼓楼大街店」');
+  setProgress(60);
+  const dropdown = document.getElementById('poi-dropdown');
+  const condRect = condSearch.getBoundingClientRect();
+  dropdown.style.left = condRect.left + 'px';
+  dropdown.style.top = (condRect.bottom + 4) + 'px';
+  dropdown.style.position = 'fixed';
+  dropdown.classList.add('show');
+  await sleep(600);
+  const gulouItem = document.getElementById('poi-gulou');
+  const gc = center(gulouItem);
+  moveTo(gc.x, gc.y);
+  gulouItem.classList.add('selected');
+  await sleep(700);
+  ripple(gc.x, gc.y);
+  await sleep(300);
+  dropdown.classList.remove('show');
+  document.getElementById('cond-cursor').style.display='none';
+  document.getElementById('cond-typed').textContent='旧鼓楼大街店';
+  condSearch.classList.remove('focused');
+
+  // Step 7: 地图圆圈出现
+  setLabel('地图自动定位，显示 1.3km 覆盖范围');
+  setProgress(70);
+  resizeMap();
+  const poiX = mapW * 0.42, poiY = mapH * 0.35;
+  const radiusPx = Math.min(mapW, mapH) * 0.22;
+  animateCircle(poiX, poiY, radiusPx);
+  document.getElementById('radius-val').textContent = '1.3';
+  await sleep(1200);
+
+  // zoom in 地图
+  const mapMain = document.getElementById('map-main');
+  zoomOn(mapMain, 160);
+  const mc2 = center(mapMain);
+  moveTo(mc2.x, mc2.y - 20);
+  await sleep(1400);
+  zoomOff();
+
+  // Step 8: 人群量级预估
+  setLabel('点击「人群量级预估」，预计覆盖 238 万人');
+  setProgress(82);
+  const btnEst = document.getElementById('btn-estimate');
+  const ec = center(btnEst);
+  moveTo(ec.x, ec.y);
+  await sleep(600);
+  btnEst.classList.add('highlight');
+  zoomOn(btnEst, 80);
+  await sleep(600);
+  ripple(ec.x, ec.y);
+  zoomOff();
+  btnEst.classList.remove('highlight');
+  document.getElementById('estimate-popup').classList.add('show');
+  await sleep(1800);
+  document.getElementById('estimate-popup').classList.remove('show');
+
+  // Step 9: 确定
+  setLabel('确认创建，人群包生成成功！');
+  setProgress(94);
+  const btnConf = document.getElementById('btn-confirm');
+  const cc2 = center(btnConf);
+  moveTo(cc2.x, cc2.y);
+  await sleep(600);
+  btnConf.classList.add('highlight');
+  zoomOn(btnConf, 60);
+  await sleep(600);
+  ripple(cc2.x, cc2.y);
+  zoomOff();
+  btnConf.classList.remove('highlight');
+  document.getElementById('success-toast').classList.add('show');
+  setProgress(100);
+  setLabel('地理位置圈选 · 支持家/工作地/驻留/导航/交易五大位置类型');
+  await sleep(3500);
+  document.getElementById('success-toast').classList.remove('show');
+  await sleep(500);
+  runDemo();
+}
+
+window.addEventListener('load',()=>{ setTimeout(runDemo,500); });
+window.addEventListener('resize', ()=>{ if(document.getElementById('scene-create').classList.contains('active')) resizeMap(); });
+</script>
+</body>
+</html>
